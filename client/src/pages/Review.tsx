@@ -66,15 +66,39 @@ export default function Review() {
   const refresh = useRefreshAfterReview();
   const topRef = useRef<HTMLDivElement>(null);
 
+  const [resumed, setResumed] = useState(false);
+
   // Fill the drafts once per week; later refetches (after saving) must not wipe edits.
+  // Unsaved edits and the current step are kept on this device, so leaving the review
+  // (or reloading) and coming back picks up where you were.
   useEffect(() => {
     if (!data || loadedWeek === data.weekOf) return;
-    setDrafts(Object.fromEntries(data.goals.map((g) => [g.id, draftFor(g)])));
+    const kept = readKept(data.weekOf);
+    const fresh = Object.fromEntries(data.goals.map((g) => [g.id, { ...draftFor(g), ...(kept?.drafts[g.id] ?? {}) }]));
+    setDrafts(fresh);
     setLoadedWeek(data.weekOf);
-    setStep(0);
+    setStep(kept ? Math.min(kept.step, STEPS.length - 1) : 0);
+    const changed = data.goals.some((g) => JSON.stringify(fresh[g.id]) !== JSON.stringify(draftFor(g)));
+    setResumed(Boolean(kept && (kept.step > 0 || changed)));
     setFieldErrors({});
     setSaveError(null);
   }, [data, loadedWeek]);
+
+  useEffect(() => {
+    if (!loadedWeek || !data || loadedWeek !== data.weekOf) return;
+    if (step === STEPS.length - 1) forgetKept(loadedWeek);
+    else writeKept(loadedWeek, { step, drafts });
+  }, [loadedWeek, data, step, drafts]);
+
+  function startOver() {
+    if (!data) return;
+    forgetKept(data.weekOf);
+    setDrafts(Object.fromEntries(data.goals.map((g) => [g.id, draftFor(g)])));
+    setStep(0);
+    setResumed(false);
+    setFieldErrors({});
+    setSaveError(null);
+  }
 
   useEffect(() => {
     topRef.current?.scrollIntoView({ block: "start" });
@@ -245,6 +269,14 @@ export default function Review() {
         </div>
       ) : (
         <>
+          {resumed && step < STEPS.length - 1 && (
+            <p className="flex items-center justify-between gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">
+              <span>Picked up where you left off.</span>
+              <button className="shrink-0 font-medium underline" onClick={startOver}>
+                Start over
+              </button>
+            </p>
+          )}
           <StepHeader step={step} onJump={(i) => i < step && setStep(i)} />
 
           {step === 0 && goals.map((g) => <ProgressStep key={g.id} goal={g} draft={drafts[g.id]} set={set} errors={fieldErrors[g.id]} />)}
@@ -273,6 +305,34 @@ export default function Review() {
       )}
     </Layout>
   );
+}
+
+type Kept = { step: number; drafts: Record<string, Partial<Draft>> };
+const keptKey = (weekOf: string) => `telos:review:${weekOf}`;
+
+function readKept(weekOf: string): Kept | null {
+  try {
+    const raw = localStorage.getItem(keptKey(weekOf));
+    return raw ? (JSON.parse(raw) as Kept) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeKept(weekOf: string, kept: Kept) {
+  try {
+    localStorage.setItem(keptKey(weekOf), JSON.stringify(kept));
+  } catch {
+    // Private mode or full storage: the review still works, it just won't resume.
+  }
+}
+
+function forgetKept(weekOf: string) {
+  try {
+    localStorage.removeItem(keptKey(weekOf));
+  } catch {
+    // ignore
+  }
 }
 
 function DoneButton() {
