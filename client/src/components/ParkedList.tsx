@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { plural } from "../lib/format";
 import type { ParkedItem } from "../lib/types";
 
@@ -12,7 +13,8 @@ export default function ParkedList({ items }: { items: ParkedItem[] }) {
       ) : (
         <ul className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
           {items.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
+            <li key={p.id}>
+              <Link to={`/goals/${p.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   <span className="text-slate-400">{p.code}</span> {p.title}
@@ -28,6 +30,7 @@ export default function ParkedList({ items }: { items: ParkedItem[] }) {
                   Ready
                 </span>
               )}
+              </Link>
             </li>
           ))}
         </ul>

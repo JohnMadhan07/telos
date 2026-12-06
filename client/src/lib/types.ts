@@ -63,3 +63,45 @@ export type Dashboard = {
   parked: ParkedItem[];
   lastReview: { weekOf: string; score: number } | null;
 };
+
+export type TaskStatus = "todo" | "doing" | "done";
+
+export type Task = {
+  id: string;
+  goalId: string;
+  title: string;
+  dueDate: string;
+  status: TaskStatus;
+  estHours: number | null;
+  notes: string | null;
+  completedAt: string | null;
+  goal?: { id: string; code: string; title: string; status: GoalStatus };
+};
+
+export type StatusEvent = {
+  id: string;
+  fromStatus: GoalStatus | null;
+  toStatus: GoalStatus;
+  reason: string | null;
+  createdAt: string;
+};
+
+export type WeeklyLog = {
+  id: string;
+  weekOf: string;
+  hoursSpent: number;
+  finished: string | null;
+  blocker: string | null;
+  score: number;
+};
+
+export type GoalDetail = Goal & {
+  closeNote: string | null;
+  parkedAt: string | null;
+  createdAt: string;
+  tasks: Task[];
+  weeklyLogs: WeeklyLog[];
+  statusEvents: StatusEvent[];
+};
+
+export type Checkin = { id: string; goalId: string; checkDate: string; note: string | null };

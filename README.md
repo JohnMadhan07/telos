@@ -72,6 +72,21 @@ read time (`server/src/services/computed.ts`):
 
 "Today", weeks (starting Sunday) and months follow `APP_TIMEZONE` (default `Asia/Kolkata`).
 
+## Tasks API (Day 5)
+
+| Method | Path | Does |
+| --- | --- | --- |
+| GET | `/api/tasks?goal_id=&status=` | List tasks (open first, by due date) with their goal |
+| POST | `/api/tasks` | Create a task: `{ goalId, title, dueDate, estHours?, notes? }` |
+| PATCH | `/api/tasks/:id` | Edit or complete; `completedAt` is set on done and cleared on reopen |
+| DELETE | `/api/tasks/:id` | Delete a task |
+
+## Screens
+
+Dashboard (`/`), Goals with status tabs (`/goals`), New and Edit goal, Goal detail
+(`/goals/:id`: progress, current value stepper, check-in calendar for habits, tasks,
+weekly logs, status history and the status buttons), and Tasks (`/tasks`).
+
 ## Deploy
 
 Vercel builds the client to `client/dist` and serves the API from `api/index.ts`
@@ -86,6 +101,6 @@ and `JWT_SECRET` in the Vercel project. Run migrations with `npm run migrate`.
 | 2 | Goals CRUD, status endpoint with the 5 rules, rule tests | Done |
 | 3 | /api/dashboard with metric and habit pace, check-in endpoints | Done |
 | 4 | Login page, Dashboard, GoalCard, PaceBadge, "Done today" button | Done |
-| 5 | Goals pages, StatusChangeDialog, ParkedList, tasks CRUD | |
+| 5 | Goals pages, StatusChangeDialog, ParkedList, tasks CRUD | Done |
 | 6 | Weekly log API, /review flow, mobile polish | |
 | 7 | Seed starter goals, fix bugs, README | |

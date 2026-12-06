@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { formatDay, formatDayTime, formatNumber, plural } from "../lib/format";
 import type { Goal, HabitComputed, MetricComputed } from "../lib/types";
 import PaceBadge from "./PaceBadge";
@@ -6,11 +7,13 @@ const BAR: Record<string, string> = { on_track: "bg-emerald-500", slipping: "bg-
 
 type Props = {
   goal: Goal;
+  /** Makes the title a link (e.g. to goal detail). */
+  href?: string;
   onToggleToday?: (goal: Goal) => void;
   togglePending?: boolean;
 };
 
-export default function GoalCard({ goal, onToggleToday, togglePending }: Props) {
+export default function GoalCard({ goal, href, onToggleToday, togglePending }: Props) {
   const c = goal.computed;
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -19,7 +22,15 @@ export default function GoalCard({ goal, onToggleToday, togglePending }: Props) 
           <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
             {goal.code} · {goal.category}
           </p>
-          <h2 className="mt-0.5 text-lg font-semibold leading-snug">{goal.title}</h2>
+          <h2 className="mt-0.5 text-lg font-semibold leading-snug">
+            {href ? (
+              <Link to={href} className="hover:underline">
+                {goal.title}
+              </Link>
+            ) : (
+              goal.title
+            )}
+          </h2>
         </div>
         <PaceBadge pace={c.pace} />
       </header>

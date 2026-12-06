@@ -1,7 +1,8 @@
 import GoalCard from "../components/GoalCard";
 import MetricRow from "../components/MetricRow";
 import ParkedList from "../components/ParkedList";
-import AppHeader from "../components/AppHeader";
+import Layout from "../components/Layout";
+import { Link } from "react-router-dom";
 import { useDashboard, useToggleToday } from "../lib/dashboard";
 import { formatDay } from "../lib/format";
 import type { Goal } from "../lib/types";
@@ -16,9 +17,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-dvh pb-[env(safe-area-inset-bottom)]">
-      <AppHeader />
-      <main className="mx-auto max-w-2xl space-y-6 px-4 py-5">
+    <Layout>
         {isLoading && <DashboardSkeleton />}
 
         {error && (
@@ -61,6 +60,7 @@ export default function Dashboard() {
                 <GoalCard
                   key={g.id}
                   goal={g}
+                  href={`/goals/${g.id}`}
                   onToggleToday={onToggleToday}
                   togglePending={toggle.isPending && toggle.variables?.goalId === g.id}
                 />
@@ -70,7 +70,12 @@ export default function Dashboard() {
                   key={`empty-${i}`}
                   className="rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-500"
                 >
-                  Open slot. Activate a Parked goal after its 48 hours are up.
+                  Open slot.{" "}
+                  {data.parked.some((p) => p.hoursUntilActivatable === 0) ? (
+                    <>Activate a Parked goal that's ready.</>
+                  ) : (
+                    <Link to="/goals/new" className="font-medium text-slate-900 underline">Add a goal</Link>
+                  )}
                 </div>
               ))}
             </section>
@@ -78,8 +83,7 @@ export default function Dashboard() {
             <ParkedList items={data.parked} />
           </>
         )}
-      </main>
-    </div>
+    </Layout>
   );
 }
 
