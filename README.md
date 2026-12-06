@@ -24,6 +24,31 @@ npm run dev                   # API on :3001, web on :5173 (proxies /api)
 The first visit to `/login` shows "Create account". After the first user exists,
 registration closes and the page becomes a plain login form.
 
+## Goals API (Day 2)
+
+All routes need a session and only ever see the logged-in user's goals.
+
+| Method | Path | Does |
+| --- | --- | --- |
+| GET | `/api/goals?status=` | List goals, optionally by status |
+| POST | `/api/goals` | Create a goal; it always starts Parked and gets the next `G` code |
+| GET | `/api/goals/:id` | One goal with its tasks, weekly logs and status history |
+| PATCH | `/api/goals/:id` | Edit fields, including `currentValue` (not status) |
+| POST | `/api/goals/:id/status` | Change status: `{ status, closeNote?, deadline?, nextAction?, nextActionAt?, reason? }` |
+
+The status endpoint runs these rules in one serializable transaction and answers
+**409** with a plain message when one blocks the change (`server/src/services/goalRules.ts`):
+
+1. **Cap**: at most 3 Active goals.
+2. **Cooling-off**: a Parked goal waits 48 hours before it can become Active.
+3. **Swap limit**: one swap per calendar month (UTC). A swap is activating a goal after an
+   Active goal was dropped that month; the second one is refused.
+4. **Required fields**: Active needs a deadline (metric goals), a next action and its day and
+   time, and the deadline must be after today; Done or Dropped needs a close note.
+5. **Audit**: every status change writes a `goal_status_events` row.
+
+Run the rule tests with `npm --workspace server test`.
+
 ## Deploy
 
 Vercel builds the client to `client/dist` and serves the API from `api/index.ts`
@@ -35,7 +60,7 @@ and `JWT_SECRET` in the Vercel project. Run migrations with `npm run migrate`.
 | Day | Build | Status |
 | --- | --- | --- |
 | 1 | Repo, Neon database, migrations for all 6 tables, login and logout | Done |
-| 2 | Goals CRUD, status endpoint with the 5 rules, rule tests | |
+| 2 | Goals CRUD, status endpoint with the 5 rules, rule tests | Done |
 | 3 | /api/dashboard with metric and habit pace, check-in endpoints | |
 | 4 | Login page, Dashboard, GoalCard, PaceBadge, "Done today" button | |
 | 5 | Goals pages, StatusChangeDialog, ParkedList, tasks CRUD | |

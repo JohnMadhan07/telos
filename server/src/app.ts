@@ -2,6 +2,8 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { errorHandler, HttpError } from "./lib/errors.js";
 import { authRouter } from "./routes/auth.js";
+import { goalsRouter } from "./routes/goals.js";
+import { requireAuth } from "./middleware/requireAuth.js";
 
 const app = express();
 
@@ -15,7 +17,9 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/auth", authRouter);
 
-// Day 2+: goals, tasks, logs, dashboard routers mount here behind requireAuth.
+app.use("/api/goals", requireAuth, goalsRouter);
+
+// Day 3+: dashboard, tasks, logs and check-in routers mount here behind requireAuth.
 
 app.use("/api", (_req, _res, next) => next(new HttpError(404, "Not found.")));
 app.use(errorHandler);
