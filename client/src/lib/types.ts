@@ -56,7 +56,7 @@ export type Dashboard = {
   headline: {
     activeGoals: { count: number; max: number };
     onTrack: { count: number; of: number };
-    hoursThisWeek: { spent: number; budget: number };
+    hoursThisWeek: { spent: number; budget: number; weekOf: string };
     tasksDue: { overdue: number; thisWeek: number };
   };
   activeGoals: Goal[];
@@ -107,3 +107,25 @@ export type GoalDetail = Goal & {
 };
 
 export type Checkin = { id: string; goalId: string; checkDate: string; note: string | null };
+
+export type WeekLog = WeeklyLog & {
+  goalId: string;
+  goal: { id: string; code: string; title: string; status: GoalStatus; trackingType: "metric" | "habit" };
+};
+
+export type ReviewGoal = Goal & {
+  log: WeekLog | null;
+  openTasks: Pick<Task, "id" | "goalId" | "title" | "dueDate" | "status" | "estHours">[];
+};
+
+export type ReviewWeek = {
+  today: string;
+  weekOf: string;
+  weekEnd: string;
+  defaultWeekOf: string;
+  budget: number;
+  totalHours: number;
+  averageScore: number | null;
+  goals: ReviewGoal[];
+  otherLogs: WeekLog[];
+};

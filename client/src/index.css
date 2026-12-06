@@ -1,1 +1,7 @@
 @import "tailwindcss";
+
+/* Keep focused fields and scrolled-to items clear of the sticky header and the bottom bars. */
+html {
+  scroll-padding-top: 4.5rem;
+  scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom));
+}

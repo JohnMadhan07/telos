@@ -2,6 +2,7 @@ import { prisma } from "../db.js";
 import { addDays, localDay, weekOf } from "../lib/time.js";
 import { hoursUntilActivatable, MAX_ACTIVE_GOALS, STARTER_GOALS } from "./goalRules.js";
 import { withComputedAll } from "./goalView.js";
+import { reviewWeekOf } from "./weeklyLog.js";
 
 /**
  * Everything the one-screen dashboard needs: 4 headline numbers, one card per Active
@@ -12,12 +13,15 @@ export async function getDashboard(userId: string, now = new Date()) {
   const today = localDay(now);
   const thisWeek = weekOf(today);
   const weekEnd = addDays(thisWeek, 6);
+  // Hours come from weekly logs, written at the Sunday review for the week just ended, so on
+  // a Sunday the headline shows that week rather than the one that has only just begun.
+  const hoursWeek = reviewWeekOf(today);
 
   const [user, active, parked, weekLogs, openTasks, lastLog] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { weeklyHoursBudget: true } }),
     prisma.goal.findMany({ where: { userId, status: "active" }, orderBy: { code: "asc" } }),
     prisma.goal.findMany({ where: { userId, status: "parked" }, orderBy: { parkedAt: "asc" } }),
-    prisma.weeklyLog.findMany({ where: { goal: { userId }, weekOf: thisWeek }, select: { hoursSpent: true } }),
+    prisma.weeklyLog.findMany({ where: { goal: { userId }, weekOf: hoursWeek }, select: { hoursSpent: true } }),
     prisma.task.findMany({
       where: { goal: { userId }, status: { not: "done" }, dueDate: { lte: weekEnd } },
       select: { dueDate: true },
@@ -55,6 +59,7 @@ export async function getDashboard(userId: string, now = new Date()) {
       hoursThisWeek: {
         spent: weekLogs.reduce((sum, l) => sum + Number(l.hoursSpent), 0),
         budget: user.weeklyHoursBudget,
+        weekOf: hoursWeek,
       },
       tasksDue: {
         overdue: openTasks.filter((t) => t.dueDate < today).length,

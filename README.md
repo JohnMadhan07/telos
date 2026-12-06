@@ -105,3 +105,21 @@ and `JWT_SECRET` in the Vercel project. Run migrations with `npm run migrate`.
 | 5 | Goals pages, StatusChangeDialog, ParkedList, tasks CRUD | Done |
 | 6 | Weekly log API, /review flow, mobile polish | |
 | 7 | Seed starter goals, fix bugs, README | |
+
+## Weekly log and review (Day 6)
+
+| Method | Path | Does |
+| --- | --- | --- |
+| GET | `/api/logs?week_of=` | One week for the review: Active goals with pace, open tasks and that week's entry, entries for goals no longer Active, total hours vs budget, average score |
+| PUT | `/api/logs` | Create or update one goal's entry: `{ goalId, weekOf, hoursSpent, finished?, blocker?, score }` |
+
+- Weeks run Sunday to Saturday and are named by their Sunday. Any date sent as `week_of` names
+  the week it falls in; weeks that haven't started are refused.
+- With no `week_of`, a review on a Sunday covers the week that just ended; on other days it
+  covers the week in progress.
+- Only Active goals get a new entry; an existing entry can still be edited after the goal leaves Active.
+- On Sundays the dashboard's hours number shows the week just reviewed ("Hours last week").
+
+`/review` is a 5-step flow: update current values, log hours / finished / blocker / score,
+check pace (adjust the target or add a task for anything Behind), set next actions with a day
+and time, then confirm against the weekly hours budget. Each step saves when you continue.

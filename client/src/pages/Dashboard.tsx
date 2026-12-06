@@ -47,7 +47,9 @@ export default function Dashboard() {
               )}
             </div>
 
-            <MetricRow headline={data.headline} />
+            <MetricRow headline={data.headline} weekOf={data.weekOf} />
+
+            <ReviewPrompt today={data.today} lastReviewWeek={data.lastReview?.weekOf ?? null} hasActive={data.activeGoals.length > 0} />
 
             {toggle.isError && (
               <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -100,5 +102,35 @@ function DashboardSkeleton() {
         <div key={i} className="h-44 rounded-2xl bg-slate-200" />
       ))}
     </div>
+  );
+}
+
+/** The week a review today is about: last week on a Sunday, otherwise this week (matches the server). */
+function reviewWeekOf(today: string) {
+  const d = new Date(`${today}T00:00:00Z`);
+  const back = d.getUTCDay() === 0 ? 7 : d.getUTCDay();
+  d.setUTCDate(d.getUTCDate() - back);
+  return d.toISOString().slice(0, 10);
+}
+
+function ReviewPrompt({ today, lastReviewWeek, hasActive }: { today: string; lastReviewWeek: string | null; hasActive: boolean }) {
+  const week = reviewWeekOf(today);
+  const isSunday = new Date(`${today}T00:00:00Z`).getUTCDay() === 0;
+  if (!hasActive || (lastReviewWeek && lastReviewWeek >= week)) return null;
+  return (
+    <Link
+      to="/review"
+      className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3.5 ${
+        isSunday ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-900"
+      }`}
+    >
+      <span>
+        <span className="block font-semibold">{isSunday ? "It's review day" : "Weekly review"}</span>
+        <span className={`block text-sm ${isSunday ? "text-slate-300" : "text-slate-500"}`}>
+          Log the week of {formatDay(week)}. About 10 minutes.
+        </span>
+      </span>
+      <span aria-hidden className="text-xl">›</span>
+    </Link>
   );
 }

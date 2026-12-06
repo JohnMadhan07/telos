@@ -11,13 +11,13 @@ function Stat({ label, value, sub, warn }: { label: string; value: string; sub: 
   );
 }
 
-export default function MetricRow({ headline }: { headline: Dashboard["headline"] }) {
+export default function MetricRow({ headline, weekOf }: { headline: Dashboard["headline"]; weekOf: string }) {
   const { activeGoals, onTrack, hoursThisWeek, tasksDue } = headline;
   return (
     <section aria-label="This week at a glance" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       <Stat label="Active goals" value={`${activeGoals.count}/${activeGoals.max}`} sub={activeGoals.count < activeGoals.max ? `${activeGoals.max - activeGoals.count} slot free` : "All slots used"} />
       <Stat label="On track" value={`${onTrack.count}/${onTrack.of}`} sub={onTrack.of === 0 ? "No active goals" : onTrack.count === onTrack.of ? "Everything on pace" : `${onTrack.of - onTrack.count} need attention`} warn={onTrack.of > 0 && onTrack.count < onTrack.of} />
-      <Stat label="Hours this week" value={formatNumber(hoursThisWeek.spent)} sub={`of ${hoursThisWeek.budget} h budget`} />
+      <Stat label={hoursThisWeek.weekOf < weekOf ? "Hours last week" : "Hours this week"} value={formatNumber(hoursThisWeek.spent)} sub={`of ${hoursThisWeek.budget} h budget`} />
       <Stat label="Tasks due" value={String(tasksDue.overdue + tasksDue.thisWeek)} sub={tasksDue.overdue > 0 ? `${tasksDue.overdue} overdue` : "None overdue"} warn={tasksDue.overdue > 0} />
     </section>
   );

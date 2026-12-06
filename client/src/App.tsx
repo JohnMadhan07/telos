@@ -7,6 +7,7 @@ import GoalEdit from "./pages/GoalEdit";
 import GoalNew from "./pages/GoalNew";
 import Goals from "./pages/Goals";
 import Login from "./pages/Login";
+import Review from "./pages/Review";
 import Tasks from "./pages/Tasks";
 
 function Splash() {
@@ -39,6 +40,7 @@ export default function App() {
           ["/goals/:id", <GoalDetail />],
           ["/goals/:id/edit", <GoalEdit />],
           ["/tasks", <Tasks />],
+          ["/review", <Review />],
         ] as const
       ).map(([path, el]) => (
         <Route key={path} path={path} element={<RequireAuth>{el}</RequireAuth>} />

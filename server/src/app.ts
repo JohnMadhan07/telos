@@ -4,6 +4,7 @@ import { errorHandler, HttpError } from "./lib/errors.js";
 import { authRouter } from "./routes/auth.js";
 import { dashboardRouter } from "./routes/dashboard.js";
 import { goalsRouter } from "./routes/goals.js";
+import { logsRouter } from "./routes/logs.js";
 import { tasksRouter } from "./routes/tasks.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 
@@ -23,7 +24,7 @@ app.use("/api/dashboard", requireAuth, dashboardRouter);
 app.use("/api/goals", requireAuth, goalsRouter);
 app.use("/api/tasks", requireAuth, tasksRouter);
 
-// Day 6: the weekly log router mounts here behind requireAuth.
+app.use("/api/logs", requireAuth, logsRouter);
 
 app.use("/api", (_req, _res, next) => next(new HttpError(404, "Not found.")));
 app.use(errorHandler);
