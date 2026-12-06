@@ -132,7 +132,7 @@ export default function GoalForm({ initial, submitLabel, pending, error, onSubmi
         </>
       )}
 
-      {!editing && <p className="text-xs text-slate-500">New goals start Parked and can be activated after 48 hours.</p>}
+      {!editing && <p className="text-xs text-slate-500">New goals start Parked. Your first 3 can be activated right away; after that, each new goal waits 48 hours.</p>}
       <ErrorNote message={message} />
 
       <div className="flex gap-2">

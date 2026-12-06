@@ -39,10 +39,7 @@ export default function GoalDetail() {
       </Layout>
     );
 
-  const parkedHoursLeft =
-    goal.status === "parked" && goal.parkedAt
-      ? Math.max(0, Math.ceil((new Date(goal.parkedAt).getTime() + 48 * 3600_000 - Date.now()) / 3600_000))
-      : 0;
+  const parkedHoursLeft = goal.hoursUntilActivatable ?? 0;
 
   return (
     <Layout>
@@ -67,7 +64,11 @@ export default function GoalDetail() {
       <section className="space-y-2">
         <p className="text-sm text-slate-600">
           <span className="font-medium text-slate-900">Status: {STATUS_LABEL[goal.status]}</span>
-          {goal.status === "parked" && (parkedHoursLeft > 0 ? ` · can be activated in ${plural(parkedHoursLeft, "hour")}` : " · ready to activate")}
+          {goal.status === "parked" && (parkedHoursLeft > 0
+              ? ` · can be activated in ${plural(parkedHoursLeft, "hour")}`
+              : goal.skipsCoolingOff
+                ? " · ready now, one of your first 3 goals (no 48-hour wait)"
+                : " · ready to activate")}
         </p>
         <div className="flex flex-wrap gap-2">
           {MOVES[goal.status].map((m) => (

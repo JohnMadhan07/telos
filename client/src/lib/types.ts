@@ -96,6 +96,8 @@ export type WeeklyLog = {
 };
 
 export type GoalDetail = Goal & {
+  hoursUntilActivatable: number | null;
+  skipsCoolingOff: boolean;
   closeNote: string | null;
   parkedAt: string | null;
   createdAt: string;

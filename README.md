@@ -40,7 +40,8 @@ The status endpoint runs these rules in one serializable transaction and answers
 **409** with a plain message when one blocks the change (`server/src/services/goalRules.ts`):
 
 1. **Cap**: at most 3 Active goals.
-2. **Cooling-off**: a Parked goal waits 48 hours before it can become Active.
+2. **Cooling-off**: a Parked goal waits 48 hours before it can become Active. The first 3 goals
+   ever activated skip the wait, so a new account can start right away.
 3. **Swap limit**: one swap per calendar month (UTC). A swap is activating a goal after an
    Active goal was dropped that month; the second one is refused.
 4. **Required fields**: Active needs a deadline (metric goals), a next action and its day and

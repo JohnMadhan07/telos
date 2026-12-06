@@ -7,6 +7,7 @@ import {
   checkStatusChange,
   checkSwapLimit,
   countSwaps,
+  hoursUntilActivatable,
   type GoalFacts,
   type MonthEvent,
   type StatusChangeInput,
@@ -134,5 +135,27 @@ describe("checkStatusChange", () => {
   it("reports the cap before the cooling-off", () => {
     const msg = checkStatusChange(input({ otherActiveCount: 3, goal: parkedGoal({ parkedAt: NOW }) }));
     assert.match(msg!, /3 Active goals/);
+  });
+});
+
+describe("starter waiver: the first 3 goals skip the cooling-off", () => {
+  const fresh = parkedGoal({ parkedAt: hoursAgo(1) });
+  it("lets the 1st, 2nd and 3rd goal ever activated skip the wait", () => {
+    for (const n of [0, 1, 2]) {
+      assert.equal(checkCoolingOff(input({ goal: fresh, everActivatedCount: n, wasEverActive: false })), null);
+    }
+  });
+  it("applies the wait from the 4th goal on", () => {
+    assert.match(checkCoolingOff(input({ goal: fresh, everActivatedCount: 3, wasEverActive: false }))!, /in 47 hours/);
+  });
+  it("applies the wait to a goal that was Active before and was parked again", () => {
+    assert.match(checkCoolingOff(input({ goal: fresh, everActivatedCount: 0, wasEverActive: true }))!, /in 47 hours/);
+  });
+  it("does not lift the 3-goal cap", () => {
+    assert.match(checkStatusChange(input({ goal: fresh, otherActiveCount: 3, everActivatedCount: 0, wasEverActive: false }))!, /3 Active goals/);
+  });
+  it("reports hours left as 0 for starter goals", () => {
+    assert.equal(hoursUntilActivatable(hoursAgo(1), NOW, true), 0);
+    assert.equal(hoursUntilActivatable(hoursAgo(1), NOW, false), 47);
   });
 });

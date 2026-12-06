@@ -46,7 +46,7 @@ export default function Goals() {
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center">
           <p className="font-medium">No {STATUS_LABEL[tab]} goals</p>
           <p className="mt-1 text-sm text-slate-500">
-            {tab === "active" && "Add a goal, let it sit Parked for 48 hours, then activate it."}
+            {tab === "active" && "Add a goal, then activate it from its page. Your first 3 skip the 48-hour wait."}
             {tab === "parked" && "New goals land here first."}
             {tab === "done" && "Finished goals will show here."}
             {tab === "dropped" && "Goals you let go of will show here."}

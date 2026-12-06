@@ -5,7 +5,7 @@ import { HttpError } from "../lib/errors.js";
 import type { createGoalSchema, statusChangeSchema, updateGoalSchema } from "../schemas/goals.js";
 import { trackingFieldIssues } from "../schemas/goals.js";
 import { localDay, monthStartInstant } from "../lib/time.js";
-import { checkStatusChange, type GoalStatus } from "./goalRules.js";
+import { checkStatusChange, hoursUntilActivatable, isStarterGoal, type GoalStatus } from "./goalRules.js";
 import { withComputedAll } from "./goalView.js";
 
 type CreateGoal = z.output<typeof createGoalSchema>;
@@ -37,7 +37,15 @@ export async function getGoal(userId: string, id: string) {
     },
   });
   if (!goal) throw new HttpError(404, "Goal not found.");
-  return (await withComputedAll([goal], localDay(new Date())))[0];
+  const now = new Date();
+  const facts = await starterFacts(prisma, userId, goal.id);
+  const starter = isStarterGoal(facts.everActivatedCount, facts.wasEverActive);
+  const [withComputed] = await withComputedAll([goal], localDay(now));
+  return {
+    ...withComputed,
+    hoursUntilActivatable: goal.status === "parked" ? hoursUntilActivatable(goal.parkedAt, now, starter) : null,
+    skipsCoolingOff: goal.status === "parked" && starter,
+  };
 }
 
 /** New goals always start Parked (which starts the 48-hour cooling-off) and get the next G-code. */
@@ -106,16 +114,26 @@ export async function changeStatus(userId: string, id: string, input: StatusChan
         closeNote: input.closeNote ?? goal.closeNote,
       };
 
-      const [otherActiveCount, monthEvents] = await Promise.all([
+      const [otherActiveCount, monthEvents, starter] = await Promise.all([
         tx.goal.count({ where: { userId, status: "active", id: { not: goal.id } } }),
         tx.goalStatusEvent.findMany({
           where: { goal: { userId }, createdAt: { gte: monthStartInstant(now) } },
           select: { goalId: true, fromStatus: true, toStatus: true, createdAt: true },
         }),
+        starterFacts(tx, userId, goal.id),
       ]);
 
       const today = localDay(now);
-      const violation = checkStatusChange({ goalId: goal.id, goal: next, to, otherActiveCount, monthEvents, now, today });
+      const violation = checkStatusChange({
+        goalId: goal.id,
+        goal: next,
+        to,
+        otherActiveCount,
+        monthEvents,
+        now,
+        today,
+        ...starter,
+      });
       if (violation) throw new HttpError(409, violation);
 
       const updated = await tx.goal.update({
@@ -137,6 +155,19 @@ export async function changeStatus(userId: string, id: string, input: StatusChan
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
+}
+
+/** How many other goals have ever been Active, and whether this one has: drives the starter waiver. */
+export async function starterFacts(tx: Prisma.TransactionClient, userId: string, goalId: string) {
+  const activated = await tx.goalStatusEvent.findMany({
+    where: { goal: { userId }, toStatus: "active" },
+    distinct: ["goalId"],
+    select: { goalId: true },
+  });
+  return {
+    everActivatedCount: activated.filter((e) => e.goalId !== goalId).length,
+    wasEverActive: activated.some((e) => e.goalId === goalId),
+  };
 }
 
 /** Goal row with Decimals as numbers, for rule checks. */

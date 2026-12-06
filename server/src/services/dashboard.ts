@@ -1,9 +1,7 @@
 import { prisma } from "../db.js";
 import { addDays, localDay, weekOf } from "../lib/time.js";
-import { COOLING_OFF_HOURS, MAX_ACTIVE_GOALS } from "./goalRules.js";
+import { hoursUntilActivatable, MAX_ACTIVE_GOALS, STARTER_GOALS } from "./goalRules.js";
 import { withComputedAll } from "./goalView.js";
-
-const HOUR_MS = 3_600_000;
 
 /**
  * Everything the one-screen dashboard needs: 4 headline numbers, one card per Active
@@ -28,6 +26,17 @@ export async function getDashboard(userId: string, now = new Date()) {
   ]);
 
   const activeGoals = await withComputedAll(active, today);
+  const everActivated = new Set(
+    (
+      await prisma.goalStatusEvent.findMany({
+        where: { goal: { userId }, toStatus: "active" },
+        distinct: ["goalId"],
+        select: { goalId: true },
+      })
+    ).map((e) => e.goalId),
+  );
+  // Starter waiver: while fewer than 3 goals have ever been Active, Parked goals can go Active at once.
+  const starterOpen = everActivated.size < STARTER_GOALS;
   const onTrack = activeGoals.filter((g) => g.computed.pace === "on_track").length;
 
   const lastReview = lastLog
@@ -54,7 +63,6 @@ export async function getDashboard(userId: string, now = new Date()) {
     },
     activeGoals,
     parked: parked.map((g) => {
-      const readyAt = g.parkedAt ? g.parkedAt.getTime() + COOLING_OFF_HOURS * HOUR_MS : now.getTime();
       return {
         id: g.id,
         code: g.code,
@@ -63,7 +71,7 @@ export async function getDashboard(userId: string, now = new Date()) {
         trackingType: g.trackingType,
         why: g.why,
         parkedAt: g.parkedAt,
-        hoursUntilActivatable: Math.max(0, Math.ceil((readyAt - now.getTime()) / HOUR_MS)),
+        hoursUntilActivatable: hoursUntilActivatable(g.parkedAt, now, starterOpen && !everActivated.has(g.id)),
       };
     }),
     lastReview: lastLog && lastReview

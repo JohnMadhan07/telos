@@ -10,6 +10,8 @@ export type TrackingType = "metric" | "habit";
 export const MAX_ACTIVE_GOALS = 3;
 export const COOLING_OFF_HOURS = 48;
 export const MAX_SWAPS_PER_MONTH = 1;
+/** The first goals ever activated skip the cooling-off, so a new account can start right away. */
+export const STARTER_GOALS = 3;
 
 export interface GoalFacts {
   status: GoalStatus;
@@ -41,6 +43,10 @@ export interface StatusChangeInput {
   now: Date;
   /** The owner's calendar day for `now`; defaults to the UTC date. */
   today?: Date;
+  /** Distinct goals (other than this one) that have ever been Active. */
+  everActivatedCount?: number;
+  /** Whether this goal has been Active before. */
+  wasEverActive?: boolean;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -78,13 +84,28 @@ export function checkCap(input: StatusChangeInput): string | null {
   return null;
 }
 
-/** Rule 2, cooling-off: a Parked goal waits 48 hours before it can become Active. */
+/** True when this goal is one of the first STARTER_GOALS to be activated, so it skips the wait. */
+export function isStarterGoal(everActivatedCount: number, wasEverActive: boolean): boolean {
+  return !wasEverActive && everActivatedCount < STARTER_GOALS;
+}
+
+/** Hours left before a Parked goal can be activated (0 = ready). */
+export function hoursUntilActivatable(parkedAt: Date | null, now: Date, starter = false): number {
+  if (starter || !parkedAt) return 0;
+  const readyAt = parkedAt.getTime() + COOLING_OFF_HOURS * HOUR_MS;
+  return Math.max(0, Math.ceil((readyAt - now.getTime()) / HOUR_MS));
+}
+
+/**
+ * Rule 2, cooling-off: a Parked goal waits 48 hours before it can become Active.
+ * Waived for the first 3 goals ever activated.
+ */
 export function checkCoolingOff(input: StatusChangeInput): string | null {
   const { goal, to, now } = input;
   if (to !== "active" || goal.status !== "parked" || !goal.parkedAt) return null;
-  const readyAt = goal.parkedAt.getTime() + COOLING_OFF_HOURS * HOUR_MS;
-  if (now.getTime() < readyAt) {
-    const hoursLeft = Math.ceil((readyAt - now.getTime()) / HOUR_MS);
+  const starter = isStarterGoal(input.everActivatedCount ?? STARTER_GOALS, input.wasEverActive ?? true);
+  const hoursLeft = hoursUntilActivatable(goal.parkedAt, now, starter);
+  if (hoursLeft > 0) {
     return `This goal has been Parked for less than ${COOLING_OFF_HOURS} hours. It can be activated in ${hoursLeft} ${hoursLeft === 1 ? "hour" : "hours"}.`;
   }
   return null;
