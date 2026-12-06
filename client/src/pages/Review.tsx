@@ -67,6 +67,8 @@ export default function Review() {
   const topRef = useRef<HTMLDivElement>(null);
 
   const [resumed, setResumed] = useState(false);
+  const [reviewedBefore, setReviewedBefore] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
 
   // Fill the drafts once per week; later refetches (after saving) must not wipe edits.
   // Unsaved edits and the current step are kept on this device, so leaving the review
@@ -77,7 +79,10 @@ export default function Review() {
     const fresh = Object.fromEntries(data.goals.map((g) => [g.id, { ...draftFor(g), ...(kept?.drafts[g.id] ?? {}) }]));
     setDrafts(fresh);
     setLoadedWeek(data.weekOf);
-    setStep(kept ? Math.min(kept.step, STEPS.length - 1) : 0);
+    // A week that already has an entry for every Active goal opens on its saved summary.
+    const done = data.goals.length > 0 && data.goals.every((g) => g.log);
+    setReviewedBefore(!kept && done);
+    setStep(kept ? Math.min(kept.step, STEPS.length - 1) : done ? STEPS.length - 1 : 0);
     const changed = data.goals.some((g) => JSON.stringify(fresh[g.id]) !== JSON.stringify(draftFor(g)));
     setResumed(Boolean(kept && (kept.step > 0 || changed)));
     setFieldErrors({});
@@ -221,7 +226,16 @@ export default function Review() {
   }
 
   async function next() {
-    if (await saveStep()) setStep((s) => Math.min(s + 1, STEPS.length - 1));
+    if (await saveStep()) {
+      setStep((s) => Math.min(s + 1, STEPS.length - 1));
+      setSavedFlash(true);
+      window.setTimeout(() => setSavedFlash(false), 2500);
+    }
+  }
+
+  function editReview() {
+    setReviewedBefore(false);
+    setStep(0);
   }
 
   const minutes = Math.max(1, Math.round((Date.now() - startedAt.current) / 60000));
@@ -277,21 +291,33 @@ export default function Review() {
               </button>
             </p>
           )}
-          <StepHeader step={step} onJump={(i) => i < step && setStep(i)} />
+          {reviewedBefore ? (
+            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              ✓ This week is reviewed. Everything below is saved. Tap Edit review to change it.
+            </p>
+          ) : (
+            <StepHeader step={step} saved={savedFlash} onJump={(i) => i < step && setStep(i)} />
+          )}
 
           {step === 0 && goals.map((g) => <ProgressStep key={g.id} goal={g} draft={drafts[g.id]} set={set} errors={fieldErrors[g.id]} />)}
           {step === 1 && goals.map((g) => <LogStep key={g.id} goal={g} draft={drafts[g.id]} set={set} errors={fieldErrors[g.id]} />)}
           {step === 2 && <PaceStep goals={goals} drafts={drafts} set={set} errors={fieldErrors} />}
           {step === 3 && goals.map((g) => <NextActionStep key={g.id} goal={g} draft={drafts[g.id]} set={set} errors={fieldErrors[g.id]} />)}
-          {step === 4 && <ConfirmStep data={data} minutes={minutes} />}
+          {step === 4 && <ConfirmStep data={data} minutes={reviewedBefore ? null : minutes} />}
 
           <ErrorNote message={saveError} />
 
           <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex gap-2 border-t border-slate-200 bg-slate-50/95 px-4 py-3 backdrop-blur">
-            {step > 0 && (
-              <Button variant="secondary" className="flex-1" disabled={saving} onClick={() => setStep(step - 1)}>
-                Back
+            {reviewedBefore ? (
+              <Button variant="secondary" className="flex-1" onClick={editReview}>
+                Edit review
               </Button>
+            ) : (
+              step > 0 && (
+                <Button variant="secondary" className="flex-1" disabled={saving} onClick={() => setStep(step - 1)}>
+                  Back
+                </Button>
+              )
             )}
             {step < STEPS.length - 1 ? (
               <Button className="flex-[2]" disabled={saving} onClick={next}>
@@ -344,7 +370,7 @@ function DoneButton() {
   );
 }
 
-function StepHeader({ step, onJump }: { step: number; onJump: (i: number) => void }) {
+function StepHeader({ step, saved, onJump }: { step: number; saved: boolean; onJump: (i: number) => void }) {
   return (
     <div>
       <ol className="flex gap-1" aria-label="Review steps">
@@ -362,6 +388,7 @@ function StepHeader({ step, onJump }: { step: number; onJump: (i: number) => voi
       </ol>
       <p className="mt-3 text-xs font-medium uppercase tracking-wide text-slate-400">
         Step {step + 1} of {STEPS.length}
+        {saved && <span className="ml-2 normal-case tracking-normal text-emerald-600">✓ Saved</span>}
       </p>
       <h2 className="text-lg font-semibold">{STEPS[step].title}</h2>
       <p className="text-sm text-slate-600">{STEPS[step].hint}</p>
@@ -636,7 +663,7 @@ function NextActionStep({ goal, draft, set, errors }: StepProps) {
   );
 }
 
-function ConfirmStep({ data, minutes }: { data: ReviewWeek; minutes: number }) {
+function ConfirmStep({ data, minutes }: { data: ReviewWeek; minutes: number | null }) {
   const pct = data.budget > 0 ? Math.min(100, Math.round((data.totalHours / data.budget) * 100)) : 0;
   const over = data.totalHours > data.budget;
   return (
@@ -668,6 +695,7 @@ function ConfirmStep({ data, minutes }: { data: ReviewWeek; minutes: number }) {
               <PaceBadge pace={g.computed.pace} />
             </div>
             <p className="mt-0.5 text-slate-600">
+              {g.trackingType === "metric" && `${formatNumber(g.currentValue ?? 0)} / ${formatNumber(g.targetValue ?? 0)} ${g.metric} · `}
               {g.log ? `${formatNumber(g.log.hoursSpent)} h · score ${g.log.score}/5` : "No entry"}
               {g.nextAction && ` · next: ${g.nextAction}`}
             </p>
@@ -680,7 +708,7 @@ function ConfirmStep({ data, minutes }: { data: ReviewWeek; minutes: number }) {
         ))}
       </ul>
 
-      <p className="text-center text-xs text-slate-500">Review saved. It took about {plural(minutes, "minute")}.</p>
+      {minutes !== null && <p className="text-center text-xs text-slate-500">Review saved. It took about {plural(minutes, "minute")}.</p>}
     </>
   );
 }
