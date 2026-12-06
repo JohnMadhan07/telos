@@ -2,7 +2,7 @@
  * JSON-friendly output: Prisma Decimals become numbers and DATE columns become
  * "YYYY-MM-DD" strings, so the client never has to guess.
  */
-const DATE_ONLY_FIELDS = new Set(["startDate", "deadline", "dueDate", "weekOf", "checkDate"]);
+const DATE_ONLY_FIELDS = new Set(["startDate", "deadline", "dueDate", "weekOf", "checkDate", "today"]);
 
 export function serialize<T>(value: T): unknown {
   if (value === null || value === undefined) return value;

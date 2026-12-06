@@ -47,7 +47,30 @@ The status endpoint runs these rules in one serializable transaction and answers
    time, and the deadline must be after today; Done or Dropped needs a close note.
 5. **Audit**: every status change writes a `goal_status_events` row.
 
-Run the rule tests with `npm --workspace server test`.
+Run the tests with `npm --workspace server test`.
+
+## Dashboard and check-ins (Day 3)
+
+| Method | Path | Does |
+| --- | --- | --- |
+| GET | `/api/dashboard` | Headline numbers, Active goal cards with pace, Parked list, last review score |
+| POST | `/api/goals/:id/checkins` | Mark today (or `{ date }`) done for a habit goal; idempotent |
+| DELETE | `/api/goals/:id/checkins/:date` | Undo a check-in |
+| GET | `/api/goals/:id/checkins?from=&to=` | Check-in history (defaults to this month) |
+
+The dashboard's 4 headline numbers are Active goals (of 3), goals on track, hours logged
+this week against the weekly budget, and open tasks (overdue and due this week).
+
+Every goal from `/api/goals` and `/api/dashboard` carries `computed` fields, worked out at
+read time (`server/src/services/computed.ts`):
+
+- **Metric**: `progress`, `daysLeft`, `expected` and `pace`, using the spec's formulas.
+- **Habit**: `completionRate` (check-ins in the last 14 days / days per week x 2),
+  `currentStreak`, `doneToday`, `pace` and `last14` for the dot strip. Days aren't tied to
+  weekdays, so a goal planned for N days a week gets 7 - N rest days in each 7-day block
+  counted back from today; an empty today doesn't break the streak.
+
+"Today", weeks (starting Sunday) and months follow `APP_TIMEZONE` (default `Asia/Kolkata`).
 
 ## Deploy
 
@@ -61,7 +84,7 @@ and `JWT_SECRET` in the Vercel project. Run migrations with `npm run migrate`.
 | --- | --- | --- |
 | 1 | Repo, Neon database, migrations for all 6 tables, login and logout | Done |
 | 2 | Goals CRUD, status endpoint with the 5 rules, rule tests | Done |
-| 3 | /api/dashboard with metric and habit pace, check-in endpoints | |
+| 3 | /api/dashboard with metric and habit pace, check-in endpoints | Done |
 | 4 | Login page, Dashboard, GoalCard, PaceBadge, "Done today" button | |
 | 5 | Goals pages, StatusChangeDialog, ParkedList, tasks CRUD | |
 | 6 | Weekly log API, /review flow, mobile polish | |

@@ -1,0 +1,73 @@
+import { prisma } from "../db.js";
+import { addDays, localDay, weekOf } from "../lib/time.js";
+import { COOLING_OFF_HOURS, MAX_ACTIVE_GOALS } from "./goalRules.js";
+import { withComputedAll } from "./goalView.js";
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * Everything the one-screen dashboard needs: 4 headline numbers, one card per Active
+ * goal with its pace, the Parked list with time left before activation, and the last
+ * review score.
+ */
+export async function getDashboard(userId: string, now = new Date()) {
+  const today = localDay(now);
+  const thisWeek = weekOf(today);
+  const weekEnd = addDays(thisWeek, 6);
+
+  const [user, active, parked, weekLogs, openTasks, lastLog] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { weeklyHoursBudget: true } }),
+    prisma.goal.findMany({ where: { userId, status: "active" }, orderBy: { code: "asc" } }),
+    prisma.goal.findMany({ where: { userId, status: "parked" }, orderBy: { parkedAt: "asc" } }),
+    prisma.weeklyLog.findMany({ where: { goal: { userId }, weekOf: thisWeek }, select: { hoursSpent: true } }),
+    prisma.task.findMany({
+      where: { goal: { userId }, status: { not: "done" }, dueDate: { lte: weekEnd } },
+      select: { dueDate: true },
+    }),
+    prisma.weeklyLog.findFirst({ where: { goal: { userId } }, orderBy: { weekOf: "desc" }, select: { weekOf: true } }),
+  ]);
+
+  const activeGoals = await withComputedAll(active, today);
+  const onTrack = activeGoals.filter((g) => g.computed.pace === "on_track").length;
+
+  const lastReview = lastLog
+    ? await prisma.weeklyLog.aggregate({
+        where: { goal: { userId }, weekOf: lastLog.weekOf },
+        _avg: { score: true },
+      })
+    : null;
+
+  return {
+    today,
+    weekOf: thisWeek,
+    headline: {
+      activeGoals: { count: active.length, max: MAX_ACTIVE_GOALS },
+      onTrack: { count: onTrack, of: active.length },
+      hoursThisWeek: {
+        spent: weekLogs.reduce((sum, l) => sum + Number(l.hoursSpent), 0),
+        budget: user.weeklyHoursBudget,
+      },
+      tasksDue: {
+        overdue: openTasks.filter((t) => t.dueDate < today).length,
+        thisWeek: openTasks.filter((t) => t.dueDate >= today).length,
+      },
+    },
+    activeGoals,
+    parked: parked.map((g) => {
+      const readyAt = g.parkedAt ? g.parkedAt.getTime() + COOLING_OFF_HOURS * HOUR_MS : now.getTime();
+      return {
+        id: g.id,
+        code: g.code,
+        title: g.title,
+        category: g.category,
+        trackingType: g.trackingType,
+        why: g.why,
+        parkedAt: g.parkedAt,
+        hoursUntilActivatable: Math.max(0, Math.ceil((readyAt - now.getTime()) / HOUR_MS)),
+      };
+    }),
+    lastReview: lastLog && lastReview
+      ? { weekOf: lastLog.weekOf, score: Math.round((lastReview._avg.score ?? 0) * 10) / 10 }
+      : null,
+  };
+}

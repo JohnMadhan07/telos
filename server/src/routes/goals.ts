@@ -1,7 +1,16 @@
 import { Router } from "express";
 import { z } from "zod";
 import { serialize } from "../lib/serialize.js";
-import { createGoalSchema, listGoalsQuery, statusChangeSchema, updateGoalSchema } from "../schemas/goals.js";
+import {
+  checkinBody,
+  checkinDateParam,
+  checkinRangeQuery,
+  createGoalSchema,
+  listGoalsQuery,
+  statusChangeSchema,
+  updateGoalSchema,
+} from "../schemas/goals.js";
+import { checkIn, listCheckins, undoCheckIn } from "../services/checkins.js";
 import { changeStatus, createGoal, getGoal, listGoals, updateGoal } from "../services/goals.js";
 
 export const goalsRouter = Router();
@@ -33,4 +42,24 @@ goalsRouter.post("/:id/status", async (req, res) => {
   const { id } = idParam.parse(req.params);
   const goal = await changeStatus(req.userId!, id, statusChangeSchema.parse(req.body));
   res.json({ goal: serialize(goal) });
+});
+
+// Habit check-ins
+
+goalsRouter.post("/:id/checkins", async (req, res) => {
+  const { id } = idParam.parse(req.params);
+  const result = await checkIn(req.userId!, id, checkinBody.parse(req.body ?? {}));
+  res.json(serialize(result));
+});
+
+goalsRouter.delete("/:id/checkins/:date", async (req, res) => {
+  const { id, date } = idParam.extend(checkinDateParam.shape).parse(req.params);
+  await undoCheckIn(req.userId!, id, date);
+  res.status(204).end();
+});
+
+goalsRouter.get("/:id/checkins", async (req, res) => {
+  const { id } = idParam.parse(req.params);
+  const { from, to } = checkinRangeQuery.parse(req.query);
+  res.json({ checkins: serialize(await listCheckins(req.userId!, id, from, to)) });
 });

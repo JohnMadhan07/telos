@@ -39,14 +39,11 @@ export interface StatusChangeInput {
   /** All of the user's status events in the current calendar month, any order. */
   monthEvents: MonthEvent[];
   now: Date;
+  /** The owner's calendar day for `now`; defaults to the UTC date. */
+  today?: Date;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
-
-/** Start of the calendar month (UTC) that contains `now`. */
-export function startOfMonth(now: Date): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-}
 
 /** Today's date at 00:00 UTC, matching how Postgres DATE columns come back. */
 export function startOfDay(now: Date): Date {
@@ -94,7 +91,8 @@ export function checkCoolingOff(input: StatusChangeInput): string | null {
 }
 
 /**
- * Rule 3, swap limit: at most 1 swap per calendar month. Activating a goal after an
+ * Rule 3, swap limit: at most 1 swap per calendar month (in the owner's time zone;
+ * the caller passes only this month's events). Activating a goal after an
  * Active goal was dropped this month counts as the swap; a second one is refused.
  */
 export function checkSwapLimit(input: StatusChangeInput): string | null {
@@ -110,13 +108,14 @@ export function checkSwapLimit(input: StatusChangeInput): string | null {
 /** Rule 4, required fields: Active needs a plan, Done or Dropped needs a close note. */
 export function checkRequiredFields(input: StatusChangeInput): string | null {
   const { goal, to, now } = input;
+  const today = input.today ?? startOfDay(now);
   if (to === "active") {
     const missing: string[] = [];
     if (!goal.deadline && goal.trackingType === "metric") missing.push("a deadline");
     if (!goal.nextAction?.trim()) missing.push("a next action");
     if (!goal.nextActionAt) missing.push("a day and time for the next action");
     if (missing.length) return `To activate this goal, add ${joinList(missing)}.`;
-    if (goal.deadline && goal.deadline.getTime() <= startOfDay(now).getTime()) {
+    if (goal.deadline && goal.deadline.getTime() <= today.getTime()) {
       return "The deadline must be after today, since an Active goal starts today.";
     }
   }

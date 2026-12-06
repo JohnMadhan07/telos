@@ -4,7 +4,9 @@ import { Prisma, type Goal } from "../generated/prisma/client.js";
 import { HttpError } from "../lib/errors.js";
 import type { createGoalSchema, statusChangeSchema, updateGoalSchema } from "../schemas/goals.js";
 import { trackingFieldIssues } from "../schemas/goals.js";
-import { checkStatusChange, startOfDay, startOfMonth, type GoalStatus } from "./goalRules.js";
+import { localDay, monthStartInstant } from "../lib/time.js";
+import { checkStatusChange, type GoalStatus } from "./goalRules.js";
+import { withComputedAll } from "./goalView.js";
 
 type CreateGoal = z.output<typeof createGoalSchema>;
 type UpdateGoal = z.output<typeof updateGoalSchema>;
@@ -18,10 +20,11 @@ async function findOwnGoal(tx: Prisma.TransactionClient, userId: string, id: str
 }
 
 export async function listGoals(userId: string, status?: GoalStatus) {
-  return prisma.goal.findMany({
+  const goals = await prisma.goal.findMany({
     where: { userId, ...(status ? { status } : {}) },
     orderBy: [{ status: "asc" }, { createdAt: "asc" }],
   });
+  return withComputedAll(goals, localDay(new Date()));
 }
 
 export async function getGoal(userId: string, id: string) {
@@ -34,7 +37,7 @@ export async function getGoal(userId: string, id: string) {
     },
   });
   if (!goal) throw new HttpError(404, "Goal not found.");
-  return goal;
+  return (await withComputedAll([goal], localDay(new Date())))[0];
 }
 
 /** New goals always start Parked (which starts the 48-hour cooling-off) and get the next G-code. */
@@ -106,12 +109,13 @@ export async function changeStatus(userId: string, id: string, input: StatusChan
       const [otherActiveCount, monthEvents] = await Promise.all([
         tx.goal.count({ where: { userId, status: "active", id: { not: goal.id } } }),
         tx.goalStatusEvent.findMany({
-          where: { goal: { userId }, createdAt: { gte: startOfMonth(now) } },
+          where: { goal: { userId }, createdAt: { gte: monthStartInstant(now) } },
           select: { goalId: true, fromStatus: true, toStatus: true, createdAt: true },
         }),
       ]);
 
-      const violation = checkStatusChange({ goalId: goal.id, goal: next, to, otherActiveCount, monthEvents, now });
+      const today = localDay(now);
+      const violation = checkStatusChange({ goalId: goal.id, goal: next, to, otherActiveCount, monthEvents, now, today });
       if (violation) throw new HttpError(409, violation);
 
       const updated = await tx.goal.update({
@@ -122,7 +126,7 @@ export async function changeStatus(userId: string, id: string, input: StatusChan
           nextAction: next.nextAction,
           nextActionAt: next.nextActionAt,
           closeNote: next.closeNote,
-          ...(to === "active" ? { startDate: startOfDay(now) } : {}),
+          ...(to === "active" ? { startDate: today } : {}),
           ...(to === "parked" ? { parkedAt: now } : {}),
         },
       });

@@ -58,6 +58,12 @@ export const statusChangeSchema = z
 
 export const listGoalsQuery = z.object({ status: goalStatus.optional() });
 
+export const checkinBody = z
+  .object({ date: dateOnly.optional(), note: z.string().trim().max(500).optional() })
+  .strict();
+export const checkinDateParam = z.object({ date: dateOnly });
+export const checkinRangeQuery = z.object({ from: dateOnly.optional(), to: dateOnly.optional() });
+
 type TrackingFields = {
   trackingType: "metric" | "habit";
   metric?: string | null;
