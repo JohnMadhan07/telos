@@ -1,36 +1,100 @@
-import { useNavigate } from "react-router-dom";
-import { useLogout, useMe } from "../lib/auth";
+import GoalCard from "../components/GoalCard";
+import MetricRow from "../components/MetricRow";
+import ParkedList from "../components/ParkedList";
+import AppHeader from "../components/AppHeader";
+import { useDashboard, useToggleToday } from "../lib/dashboard";
+import { formatDay } from "../lib/format";
+import type { Goal } from "../lib/types";
 
 export default function Dashboard() {
-  const navigate = useNavigate();
-  const { data: user } = useMe();
-  const logout = useLogout();
+  const { data, isLoading, error, refetch } = useDashboard();
+  const toggle = useToggleToday();
+
+  function onToggleToday(goal: Goal) {
+    if (!data || goal.computed.type !== "habit") return;
+    toggle.mutate({ goalId: goal.id, done: goal.computed.doneToday, today: data.today });
+  }
 
   return (
-    <div className="min-h-dvh">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <span className="text-lg font-semibold tracking-tight">Telos</span>
-          <button
-            onClick={() => logout.mutate(undefined, { onSuccess: () => navigate("/login", { replace: true }) })}
-            className="rounded-lg px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
-          >
-            Log out
-          </button>
-        </div>
-      </header>
+    <div className="min-h-dvh pb-[env(safe-area-inset-bottom)]">
+      <AppHeader />
+      <main className="mx-auto max-w-2xl space-y-6 px-4 py-5">
+        {isLoading && <DashboardSkeleton />}
 
-      <main className="mx-auto max-w-2xl px-4 py-6">
-        <p className="text-sm text-slate-500">Signed in as {user?.email}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Dashboard</h1>
+        {error && (
+          <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+            Couldn't load your dashboard.{" "}
+            <button className="font-semibold underline" onClick={() => refetch()}>
+              Try again
+            </button>
+          </div>
+        )}
 
-        <section className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center">
-          <p className="font-medium">No goals yet</p>
-          <p className="mt-1 text-sm text-slate-500">
-            Goals, the 3-active rule and pace badges arrive over the next few days of the build.
-          </p>
-        </section>
+        {data && (
+          <>
+            <div className="flex items-end justify-between">
+              <div>
+                <p className="text-sm text-slate-500">Week of {formatDay(data.weekOf)}</p>
+                <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+              </div>
+              {data.lastReview && (
+                <div className="text-right">
+                  <p className="text-xs text-slate-500">Last review</p>
+                  <p className="text-lg font-semibold tabular-nums">
+                    {data.lastReview.score}
+                    <span className="text-sm font-normal text-slate-400">/5</span>
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <MetricRow headline={data.headline} />
+
+            {toggle.isError && (
+              <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                That check-in didn't save. {toggle.error.message}
+              </p>
+            )}
+
+            <section aria-label="Active goals" className="space-y-3">
+              {data.activeGoals.map((g) => (
+                <GoalCard
+                  key={g.id}
+                  goal={g}
+                  onToggleToday={onToggleToday}
+                  togglePending={toggle.isPending && toggle.variables?.goalId === g.id}
+                />
+              ))}
+              {Array.from({ length: data.headline.activeGoals.max - data.activeGoals.length }, (_, i) => (
+                <div
+                  key={`empty-${i}`}
+                  className="rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-500"
+                >
+                  Open slot. Activate a Parked goal after its 48 hours are up.
+                </div>
+              ))}
+            </section>
+
+            <ParkedList items={data.parked} />
+          </>
+        )}
       </main>
+    </div>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="animate-pulse space-y-4" aria-label="Loading">
+      <div className="h-8 w-40 rounded bg-slate-200" />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-20 rounded-xl bg-slate-200" />
+        ))}
+      </div>
+      {[0, 1].map((i) => (
+        <div key={i} className="h-44 rounded-2xl bg-slate-200" />
+      ))}
     </div>
   );
 }

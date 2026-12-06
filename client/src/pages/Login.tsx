@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { ApiError } from "../lib/api";
+import { Logo } from "../components/AppHeader";
 import { useAuthStatus, useLogin, useMe } from "../lib/auth";
 
 export default function Login() {
@@ -24,6 +25,7 @@ export default function Login() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 py-12">
       <div className="mb-8">
+        <Logo className="mb-4 h-10 w-10" />
         <h1 className="text-3xl font-semibold tracking-tight">Telos</h1>
         <p className="mt-1 text-sm text-slate-500">
           {mode === "register" ? "Create your account. Telos has one owner: you." : "Three goals. Weekly review. No excuses."}
@@ -35,6 +37,8 @@ export default function Login() {
           <span className="text-sm font-medium">Email</span>
           <input
             type="email"
+            inputMode="email"
+            autoCapitalize="none"
             autoComplete="email"
             required
             value={email}

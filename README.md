@@ -85,7 +85,7 @@ and `JWT_SECRET` in the Vercel project. Run migrations with `npm run migrate`.
 | 1 | Repo, Neon database, migrations for all 6 tables, login and logout | Done |
 | 2 | Goals CRUD, status endpoint with the 5 rules, rule tests | Done |
 | 3 | /api/dashboard with metric and habit pace, check-in endpoints | Done |
-| 4 | Login page, Dashboard, GoalCard, PaceBadge, "Done today" button | |
+| 4 | Login page, Dashboard, GoalCard, PaceBadge, "Done today" button | Done |
 | 5 | Goals pages, StatusChangeDialog, ParkedList, tasks CRUD | |
 | 6 | Weekly log API, /review flow, mobile polish | |
 | 7 | Seed starter goals, fix bugs, README | |
