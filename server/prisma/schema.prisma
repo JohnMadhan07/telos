@@ -1,0 +1,155 @@
+// Telos data model: six tables, see the PERN Technical Spec.
+// Progress, days left and pace are computed at read time, never stored.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GoalCategory {
+  career
+  learning
+  income
+  health
+  personal
+
+  @@map("goal_category")
+}
+
+enum GoalStatus {
+  active
+  parked
+  done
+  dropped
+
+  @@map("goal_status")
+}
+
+enum TrackingType {
+  metric
+  habit
+
+  @@map("tracking_type")
+}
+
+enum TaskStatus {
+  todo
+  doing
+  done
+
+  @@map("task_status")
+}
+
+model User {
+  id                String   @id @default(uuid()) @db.Uuid
+  email             String   @unique
+  passwordHash      String   @map("password_hash")
+  weeklyHoursBudget Int      @default(15) @map("weekly_hours_budget")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  goals Goal[]
+
+  @@map("users")
+}
+
+model Goal {
+  id           String       @id @default(uuid()) @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  code         String // G1, G2... unique per user
+  title        String
+  category     GoalCategory
+  status       GoalStatus   @default(parked)
+  trackingType TrackingType @map("tracking_type")
+
+  // Metric fields (nullable for habit goals)
+  metric       String?
+  targetValue  Decimal? @map("target_value") @db.Decimal
+  currentValue Decimal? @default(0) @map("current_value") @db.Decimal
+
+  // Habit fields (required when tracking_type = habit; checked in the service layer)
+  dailyAction String? @map("daily_action")
+  daysPerWeek Int?    @map("days_per_week") @db.SmallInt
+
+  startDate    DateTime? @map("start_date") @db.Date
+  deadline     DateTime? @db.Date
+  nextAction   String?   @map("next_action")
+  nextActionAt DateTime? @map("next_action_at") @db.Timestamptz(6)
+  why          String
+  closeNote    String?   @map("close_note")
+  parkedAt     DateTime? @map("parked_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks        Task[]
+  weeklyLogs   WeeklyLog[]
+  checkins     HabitCheckin[]
+  statusEvents GoalStatusEvent[]
+
+  @@unique([userId, code])
+  @@index([userId, status])
+  @@map("goals")
+}
+
+model Task {
+  id          String     @id @default(uuid()) @db.Uuid
+  goalId      String     @map("goal_id") @db.Uuid
+  title       String
+  dueDate     DateTime   @map("due_date") @db.Date
+  status      TaskStatus @default(todo)
+  estHours    Decimal?   @map("est_hours") @db.Decimal
+  notes       String?
+  completedAt DateTime?  @map("completed_at") @db.Timestamptz(6)
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, status, dueDate])
+  @@map("tasks")
+}
+
+model WeeklyLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  goalId     String   @map("goal_id") @db.Uuid
+  weekOf     DateTime @map("week_of") @db.Date // always a Sunday
+  hoursSpent Decimal  @default(0) @map("hours_spent") @db.Decimal
+  finished   String?
+  blocker    String?
+  score      Int      @db.SmallInt // 1 to 5
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, weekOf]) // also serves the (goal_id, week_of) index
+  @@map("weekly_logs")
+}
+
+model HabitCheckin {
+  id        String   @id @default(uuid()) @db.Uuid
+  goalId    String   @map("goal_id") @db.Uuid
+  checkDate DateTime @map("check_date") @db.Date
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, checkDate])
+  @@map("habit_checkins")
+}
+
+// Audit trail: powers the swap limit and the monthly check.
+model GoalStatusEvent {
+  id         String      @id @default(uuid()) @db.Uuid
+  goalId     String      @map("goal_id") @db.Uuid
+  fromStatus GoalStatus? @map("from_status")
+  toStatus   GoalStatus  @map("to_status")
+  reason     String?
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, createdAt])
+  @@map("goal_status_events")
+}
